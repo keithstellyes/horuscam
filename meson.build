@@ -11,30 +11,10 @@ project(
 
 cpp = meson.get_compiler('cpp')
 
-warning_flags = [
-  '-Wall',
-  '-Wextra',
-  '-Wpedantic',
-  '-Wconversion',
-  '-Wsign-conversion',
-  '-Wold-style-cast',
-  '-Wnon-virtual-dtor',
-  '-Woverloaded-virtual',
-  '-Wnull-dereference',
-  '-Wdouble-promotion',
-  '-Wformat=2',
-]
-
-add_project_arguments(
-  cpp.get_supported_arguments(warning_flags),
-  language: 'cpp',
-)
-
 libsdl = dependency('sdl3', required: true)
-dependency_json = dependency('nlohmann_json', required: true)
 
 executable(
   'camls',
-  'camls.cpp',
+  'src/camls.cpp',
   dependencies: [libsdl]
 )
