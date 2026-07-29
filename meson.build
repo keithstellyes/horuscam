@@ -18,3 +18,9 @@ executable(
   'src/camls.cpp',
   dependencies: [libsdl]
 )
+
+executable(
+  'mirror',
+  'src/mirror.cpp',
+  dependencies: [libsdl]
+)

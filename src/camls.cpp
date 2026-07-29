@@ -1,28 +1,26 @@
 #include <iostream>
-
-#include <SDL3/SDL_init.h>
-#include <SDL3/SDL_camera.h>
+#include "sdl3.hpp"
 
 int main()
 {
     if(!SDL_Init(SDL_INIT_CAMERA)) {
         throw std::runtime_error("Failed to init camera!");
     }
-    int count;
-    SDL_CameraID *cameras = SDL_GetCameras(&count);
-    std::cout << count << " cameras detected\n";
+    std::vector<SDL_CameraID> cameras = sdl::getCameras();
+    std::cout << cameras.size() << " cameras detected\n";
 
-    for(int i = 0; i < count; i++) {
-        int numberOfSpecs;
-        SDL_CameraSpec **specs = SDL_GetCameraSupportedFormats(cameras[i], &numberOfSpecs);
-        std::cout << numberOfSpecs << " specs\n";
-        for(int j = 0; j < numberOfSpecs; j++) {
-            SDL_CameraSpec *spec = specs[j];
-            std::cout << "Pixel format: " << SDL_GetPixelFormatName(spec->format) << '\n';
-            std::cout << spec->width << 'x' << spec->height << '\n';
-            std::cout << (spec->framerate_numerator / spec->framerate_denominator) << " fps\n";
+    for(SDL_CameraID camera : cameras) {
+        std::vector<SDL_CameraSpec> specs = sdl::getCameraSupportedFormats(camera);
+        std::cout << "=== Camera ===\n";
+        std::cout << SDL_GetCameraName(camera) << '\n';
+        std::cout << specs.size() << " specs\n";
+
+        std::cout << "Pixel format,Dimensions,FPS\n";
+        for(SDL_CameraSpec spec : specs) {
+            std::cout << SDL_GetPixelFormatName(spec.format) << ',';
+            std::cout << spec.width << 'x' << spec.height << ',';
+            std::cout << (spec.framerate_numerator / spec.framerate_denominator) << "\n";
         }
-        SDL_free(specs);
     }
     return 0;
 }
