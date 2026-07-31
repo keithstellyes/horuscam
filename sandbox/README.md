@@ -46,6 +46,16 @@ visible.
 ./build/person-rgba [camera index] [model path]
 ```
 
+Two things about this model are worth carrying over to the main app:
+
+- Its ONNX graph already ends in a softmax, so output channel 1 *is* the person
+  probability. Running a second softmax over the two channels squashes the
+  range to 0.27..0.73 and throws away the model's confidence.
+- OpenCV 5's new dnn graph engine mis-executes it — the probability tops out
+  around 0.72 and the mask degrades to a faint smear over part of the person.
+  `readNet` defaults to `ENGINE_AUTO`, which prefers the new engine, so pass
+  `cv::dnn::ENGINE_CLASSIC` explicitly.
+
 ## Controls
 
 `Esc` or `q` closes the window.
@@ -59,3 +69,9 @@ for checking output without a working desktop screenshot tool.
 ```sh
 SANDBOX_SNAPSHOT=/tmp/shot.png SANDBOX_SNAPSHOT_FRAME=45 ./build/person-rgba
 ```
+
+Claude also said:
+
+> One thing I deliberately left alone: there's no temporal smoothing, so the mask can flicker frame to frame even now that it's correct. An EMA across frames would settle it, but that's a different change from the one you asked for.
+
+Worth following up on...

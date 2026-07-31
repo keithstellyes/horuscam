@@ -82,7 +82,17 @@ cv::dnn::Net loadModel(const std::string &path)
             path));
     }
 
+    // OpenCV 5's new graph engine mis-executes this model: it clamps a couple
+    // of NaryEltwise shapes on load and the person probability then tops out
+    // around 0.72 instead of reaching 1.0, so the mask comes back as a faint
+    // smear over part of the person rather than a solid cut-out. The classic
+    // engine runs it correctly, and readNet defaults to ENGINE_AUTO (new
+    // first), so ask for the classic one explicitly.
+#if CV_VERSION_MAJOR >= 5
+    cv::dnn::Net net = cv::dnn::readNet(path, "", "", cv::dnn::ENGINE_CLASSIC);
+#else
     cv::dnn::Net net = cv::dnn::readNet(path);
+#endif
     if (net.empty()) {
         throw std::runtime_error(
             std::format("Failed to load segmentation model '{}'", path));
@@ -131,9 +141,10 @@ void removeSpecks(cv::Mat &mask)
     mask.setTo(0, keep == 0);
 }
 
-// The network emits a 1x2xHxW logit blob (channel 0 background, channel 1
-// person). Softmax the two channels into a person probability in 0..255 at the
-// frame's resolution.
+// The network emits a 1x2xHxW blob that has already been through a softmax
+// (channel 0 background, channel 1 person, summing to 1). Channel 1 is the
+// person probability directly - running another softmax over the two would
+// squash the range into 0.27..0.73 and cost most of the model's confidence.
 cv::Mat personMask(cv::Mat blob, cv::Size frameSize)
 {
     if (blob.dims != 4 || blob.size[1] != 2) {
@@ -142,22 +153,15 @@ cv::Mat personMask(cv::Mat blob, cv::Size frameSize)
             blob.dims == 4 ? blob.size[1] : -1));
     }
 
-    const int height = blob.size[2];
-    const int width = blob.size[3];
-    const cv::Mat background(height, width, CV_32F, blob.ptr<float>(0, 0));
-    const cv::Mat person(height, width, CV_32F, blob.ptr<float>(0, 1));
+    const cv::Mat probability(blob.size[2], blob.size[3], CV_32F,
+                              blob.ptr<float>(0, 1));
 
-    // softmax over the two channels, written so large logits can't overflow
-    cv::Mat diff = background - person;
-    cv::exp(diff, diff);
-    cv::Mat probability = 1.0 / (1.0 + diff);
-
-    // Map probability to alpha with a hard ramp across kEdgeLow..kEdgeHigh:
-    // anything confidently person goes fully opaque (otherwise the backdrop
-    // shows through the person) and only the genuinely uncertain band stays
-    // translucent, which is what gives the cut-out a soft edge.
-    constexpr double kEdgeLow = 0.40;
-    constexpr double kEdgeHigh = 0.60;
+    // Map probability to alpha with a gentle ramp across kEdgeLow..kEdgeHigh.
+    // The output is strongly bimodal, so this mostly just keeps the upscaled
+    // edge from turning into a wide gauzy halo; the genuinely uncertain band
+    // still lands translucent, which is what softens the outline.
+    constexpr double kEdgeLow = 0.35;
+    constexpr double kEdgeHigh = 0.65;
     cv::Mat mask;
     probability.convertTo(mask, CV_8U, 255.0 / (kEdgeHigh - kEdgeLow),
                           -255.0 * kEdgeLow / (kEdgeHigh - kEdgeLow));
