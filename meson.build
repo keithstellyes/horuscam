@@ -12,6 +12,8 @@ project(
 cpp = meson.get_compiler('cpp')
 
 libsdl = dependency('sdl3', required: true)
+libjpeg = dependency('libjpeg', required: true)
+glew_dep = dependency('glew', required: true)
 
 executable(
   'camls',
@@ -23,4 +25,10 @@ executable(
   'mirror',
   'src/mirror.cpp',
   dependencies: [libsdl]
+)
+
+executable(
+  'mirror-opengl',
+  'src/mirror-opengl.cpp',
+  dependencies: [libsdl, glew_dep, libjpeg]
 )

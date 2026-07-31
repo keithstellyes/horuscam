@@ -14,12 +14,13 @@ sdl::Camera pickCamera(int argc, const char *argv[])
     for(size_t i = 0; i < cameras.size(); i++) {
         std::cout << std::format("Detected camera [{}] {} ({})\n", i, SDL_GetCameraName(cameras[i]), cameras[i]);
     }
-    int cameraId = 0;
+    size_t cameraId = 0;
     if(argc > 1) {
-        cameraId = std::stoi(argv[1]);
-        if(cameraId < 0) {
+        int parsed = std::stoi(argv[1]);
+        if(parsed < 0) {
             throw std::runtime_error("Camera ID must be >= 0");
         }
+        cameraId = static_cast<size_t>(parsed);
     }
     if(cameraId >= cameras.size()) {
         throw std::runtime_error(std::format("Given camera ID {}, but largest camera ID is {}", cameraId, cameras.size() - 1));
